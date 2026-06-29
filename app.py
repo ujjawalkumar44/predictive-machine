@@ -212,6 +212,15 @@ def main():
     # Visualizations
     # ---------------------------------------------------------
     st.markdown("### 📈 Advanced Analytics")
+    
+    st.markdown("""
+    **Understanding the Graphs:**
+    - **Risk Distribution (Pie):** Shows the proportion of machines in High, Medium, and Low risk categories.
+    - **Working Status (Pie):** Displays the current operational state of the machines (e.g., Working, Breakdown).
+    - **Top 20 Risk Scores (Bar):** Identifies the specific equipment with the highest risk of failure, helping prioritize maintenance efforts.
+    - **Distributions (Histograms):** Show the spread of Availability, Utilization, and Breakdown Hours across the fleet to identify outliers and systemic issues.
+    """)
+    
     v_col1, v_col2, v_col3 = st.columns(3)
     
     color_map = {'HIGH':'#ff4b4b', 'MEDIUM':'#ffa500', 'LOW':'#00fa9a'}
@@ -266,11 +275,18 @@ def main():
     st.markdown("### 📋 Machine Intelligence Tables")
     
     base_cols = ['Risk Score', 'Risk Category', 'Priority', 'Maintenance Recommendation', 'Next Action']
-    if 'Equipment' in df.columns:
-        base_cols.insert(0, 'Equipment')
+    
+    context_cols = []
+    if 'CIL Number' in df.columns:
+        context_cols.append('CIL Number')
+    if 'Type of Equipment' in df.columns:
+        context_cols.append('Type of Equipment')
+    if 'Equipment' in df.columns and 'Equipment' not in context_cols:
+        context_cols.append('Equipment')
     if 'Working Status' in df.columns:
-        base_cols.insert(1, 'Working Status')
+        context_cols.append('Working Status')
         
+    base_cols = context_cols + base_cols
     safe_cols = [c for c in base_cols if c in df.columns]
 
     tab1, tab2, tab3, tab4 = st.tabs(["🚨 Top 20 Most Critical Machines", "✅ Top 20 Healthiest Machines", "🤖 Predicted Breakdown Risk", "🛠️ Full Maintenance Directory"])
@@ -304,6 +320,49 @@ def main():
 
     with tab4:
         st.dataframe(df[safe_cols], use_container_width=True)
+
+    st.markdown("---")
+    # ---------------------------------------------------------
+    # Report Generation
+    # ---------------------------------------------------------
+    st.markdown("### 🖨️ Report Generation")
+    st.write("Generate a printable report for the currently filtered machines.")
+    
+    report_html = f"""
+    <html>
+    <head>
+        <title>Machine Health Report</title>
+        <style>
+            body {{ font-family: Arial, sans-serif; padding: 20px; }}
+            h1 {{ color: #333; }}
+            h2 {{ color: #555; }}
+            table {{ border-collapse: collapse; width: 100%; margin-top: 20px; font-size: 12px; }}
+            th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }}
+            th {{ background-color: #f2f2f2; }}
+            .high-risk {{ color: red; font-weight: bold; }}
+        </style>
+    </head>
+    <body onload="window.print()">
+        <h1>Industrial Monitoring - Machine Health Report</h1>
+        <hr>
+        <h2>Summary Statistics</h2>
+        <p><strong>Total Machines Displayed:</strong> {total_machines}</p>
+        <p><strong>High Risk Machines (Priority 1):</strong> <span class="high-risk">{high_risk_count}</span></p>
+        <p><strong>Current Breakdowns:</strong> {breakdown_count}</p>
+        <p><strong>Average Risk Score:</strong> {avg_risk}</p>
+        <br>
+        <h2>Machine Details</h2>
+        {df[safe_cols].to_html(index=False, classes='table table-striped')}
+    </body>
+    </html>
+    """
+    
+    st.download_button(
+        label="🖨️ Download & Print Report",
+        data=report_html,
+        file_name="Machine_Health_Report.html",
+        mime="text/html"
+    )
 
 if __name__ == "__main__":
     main()
